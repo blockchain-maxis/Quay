@@ -27,6 +27,22 @@ export function CopyText({ text, label }: { text: string; label: string }) {
   );
 }
 
+/** The snippet a seller pastes into their own site. The badge always links to the full record. */
+export function BadgeSnippet({ address }: { address: string }) {
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const page = `${origin}/s/${address}`;
+  const snippet = `<a href="${page}"><img src="${page}/badge.svg" alt="Quay seller record" height="28"></a>`;
+
+  return (
+    <section className="seller-record__section">
+      <p className="seller-record__title">Show this on your site</p>
+      <pre className="seller-record__snippet">{snippet}</pre>
+      <CopyText text={snippet} label="Copy snippet" />
+    </section>
+  );
+}
+
 function Section({
   address,
   kind,

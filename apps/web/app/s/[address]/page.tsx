@@ -9,7 +9,7 @@ import ThemeToggle from "../../components/ThemeToggle";
 import { api, CheckoutError, type PublicSellerRecord } from "../../../lib/api";
 import { addressUrl, contractUrl, networkLabel } from "../../../lib/explorer";
 import { protectedPaymentsEnabled } from "../../../lib/protected-payments";
-import { CopyText, RecordSections } from "./RecordSections";
+import { BadgeSnippet, CopyText, RecordSections } from "./RecordSections";
 
 type Params = Promise<{ address: string }>;
 
@@ -78,6 +78,7 @@ export default async function SellerRecordPage({
           <>
             <SellerRecordCard address={address} record={record} note={false} />
             <RecordSections address={address} record={record} show={show} />
+            <BadgeSnippet address={address} />
           </>
         )}
 

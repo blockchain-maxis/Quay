@@ -1,10 +1,11 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { apiBase } from "../../../../lib/api";
+import { protectedPaymentsEnabled } from "../../../../lib/protected-payments";
 import { type BadgeCounts, sellerBadgeSvg } from "../../../../lib/seller-badge";
 
 export async function GET(request: Request, { params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
-  const enabled = process.env.PROTECTED_PAYMENTS_ENABLED === "true";
+  const enabled = protectedPaymentsEnabled();
   if (!enabled || !StrKey.isValidEd25519PublicKey(address)) {
     return new Response("Not found", { status: 404 });
   }

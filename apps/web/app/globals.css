@@ -618,3 +618,4 @@ p { text-wrap: pretty; }
 .seller-record__section { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 12px; }
 .seller-record__section summary { cursor: pointer; font-weight: 600; }
 .seller-record__section ul { list-style: none; margin: 8px 0; padding: 0; }
+.seller-record__snippet { margin: 0 0 8px; padding: 10px; border: 1px solid var(--hairline); border-radius: 8px; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }

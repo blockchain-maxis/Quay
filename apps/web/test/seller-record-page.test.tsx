@@ -43,6 +43,7 @@ describe("seller record page", () => {
     expect(html).not.toMatch(/<details id="paid"[^>]*open=""/);
     expect(html).toContain(explorerUrl(tx));
     expect(html).toContain("Show more");
+    expect(html).toContain("/badge.svg");
     expect(html).not.toContain(BUYER);
     const meta = await generateMetadata({ params: Promise.resolve({ address: SELLER }) });
     expect(meta.description).toContain("paid 2, refunded 1, reclaimed 0");
