@@ -121,7 +121,7 @@ Rate limit buckets are keyed by client IP (respecting `trustProxyHops`), or by t
   IP for `POST /anchor-callbacks/*`.
 - **Receipt limiter**: `Math.floor(RATE_LIMIT_MAX / 2)` (default 60 req / 60s) for `/r/*`.
 - **Privacy export limiter**: 5 requests per seller per hour for `/seller/profile/export`.
-- **Seller record limiter** (not mounted yet): `RATE_LIMIT_MAX` per window per client IP for `/sellers/*`.
+- **Seller record limiter**: `RATE_LIMIT_MAX` per window per client IP for `/sellers/*`.
 - **Protected prepare limiter** (not mounted yet): `PROTECT_PREPARE_MAX_PER_LINK` (default 30) per window per payment link.
 
 Every rate-limited route attaches standard headers on every response:
