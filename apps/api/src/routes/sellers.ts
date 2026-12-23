@@ -1,6 +1,7 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { SELLER_RECORD_CACHE_CONTROL } from "../services/seller-record-cache";
 
 // The public seller record (4.81). Only on-chain facts leave this route.
 
@@ -42,6 +43,7 @@ export function sellerRoutes(options: {
   app.use("*", async (ctx, next) => {
     if (!enabled) return ctx.json({ error: "not_found" }, 404);
     await next();
+    if (ctx.res.ok) ctx.header("Cache-Control", SELLER_RECORD_CACHE_CONTROL);
   });
 
   app.get("/:address/record", async (ctx) => {

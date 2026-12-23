@@ -1,5 +1,7 @@
 import { sweepAcceptDeadlines } from "./protected-deadline-warning";
 import { sendPendingOrderWebhooks } from "./protected-webhooks";
+import { createSellerRecordStore } from "./seller-record-store";
+import type { SellerRecordStore } from "../routes/sellers";
 import { ProtectWatcher } from "../worker/protect-watcher";
 import { readProtectEvents } from "@checkout/soroban";
 import { initialStartLedger } from "./contract-event-cursor";
@@ -150,6 +152,8 @@ export interface Container {
   protectedPreparedTxs?: ProtectedPreparedTxRepository;
   /** The contract-event watcher (4.73); absent unless protected payments are configured. */
   protectWatcher?: ProtectWatcher | null;
+  /** The public seller record (4.81); absent unless protected payments are configured. */
+  sellerRecords?: (SellerRecordStore & { invalidate(seller: string): void }) | null;
   /** Invoices (issue 4.67). Optional so a hand-built container in a test can leave it out. */
   invoices?: InvoiceService;
   config: { network: string; horizonUrl: string; sellerWallet: string | null; kycStatusCacheMs?: number };
@@ -451,6 +455,10 @@ export async function createContainer(): Promise<Container> {
     log: (m) => console.log(`[invoices] ${m}`),
   });
 
+  const sellerRecords =
+    env.protectedPaymentsEnabled && env.protectContractId
+      ? createSellerRecordStore(protectedOrdersRepo, env.protectContractId)
+      : null;
   const protectWatcher =
     env.protectedPaymentsEnabled && env.protectContractId
       ? new ProtectWatcher({
@@ -460,6 +468,7 @@ export async function createContainer(): Promise<Container> {
           links: linksRepo,
           linkService: service,
           asset: { code: "USDC", issuer: env.usdcIssuer },
+          onNewEvent: (seller) => sellerRecords?.invalidate(seller),
           afterTick: [
             () =>
               sendPendingOrderWebhooks({
@@ -592,6 +601,7 @@ export async function createContainer(): Promise<Container> {
     protectedOrders: protectedOrdersRepo,
     protectedPreparedTxs: protectedPreparedRepo,
     protectWatcher,
+    sellerRecords,
     invoices: invoiceService,
     config: { network: stellar.network, horizonUrl: stellar.horizonUrl, sellerWallet, kycStatusCacheMs: env.kycStatusCacheMs },
     horizonStatus: () => pollingWatcher.getStatus(),

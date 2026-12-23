@@ -24,6 +24,8 @@ export interface ProtectWatcherDeps {
   linkService: { applyProtectedTransition(order: ProtectedOrder, event: ProtectEvent): Promise<void> };
   /** The contract's token; events do not carry it. */
   asset: AssetRef;
+  /** Called when a new event is stored for a seller (the record cache, 4.82). */
+  onNewEvent?: (seller: string) => void;
   /** Work done once per tick after the events are in, such as webhooks. */
   afterTick?: ReadonlyArray<() => Promise<void>>;
   logger?: Logger;
@@ -87,16 +89,17 @@ export class ProtectWatcher {
       throw new ProtectEventRejectedError(event.id, result.reason);
     }
     // A stale event is logged too; `applyEvent` leaves the newer order as it is.
-    if (result.kind === "applied") await orders.applyEvent(event, result.order);
-    else if (stored) await orders.applyEvent(event, stored);
-    const order = result.kind === "applied" ? result.order : stored;
-    if (!order) return;
+    const next = result.kind === "applied" ? result.order : stored;
+    const isNew = next ? (await orders.applyEvent(event, next)).inserted : false;
+    if (!next) return;
 
     // Both steps below run again on a replay, so a crash between storing an
     // event and acting on it cannot leave the order unlinked for good.
-    const linkId = order.linkId ?? (event.kind === "paid" ? await this.match(event) : null);
+    const linkId = next.linkId ?? (event.kind === "paid" ? await this.match(event) : null);
+    // After matching: the record counts only orders that belong to a link.
+    if (isNew) this.deps.onNewEvent?.(event.seller);
     if (!linkId || (await orders.isDuplicate(event.orderId))) return;
-    await this.deps.linkService.applyProtectedTransition({ ...order, linkId }, event);
+    await this.deps.linkService.applyProtectedTransition({ ...next, linkId }, event);
   }
 
   /** Links a `paid` order to the link Quay prepared it for, when the two agree. */

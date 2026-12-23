@@ -1506,6 +1506,20 @@ that font does not cover may not be drawn. The route takes the strict rate limit
 
 ---
 
+## `GET /sellers/:address/record`
+
+Public, any origin, and only when `PROTECTED_PAYMENTS_ENABLED` is on. Counts of
+the seller's protected orders on the configured contract, each backed by
+transactions: `counts` (`paid`, `accepted`, `refunded`, `reclaimed`,
+`released`), `firstSeenAt`, `lastSeenAt`, the latest 10 per kind under `recent`,
+`audited: false`, and `method`, which says what is counted. A bad address is
+`400 invalid_address`; an unknown seller gets zeros.
+
+`GET /sellers/:address/record/:kind?before=<eventId>&limit=50` pages through
+every transaction behind one count, newest first (`limit` at most 100).
+
+Per-IP rate limit in its own bucket; responses are cacheable for 15 seconds.
+
 ## Protected-order webhooks
 
 Sent only when `PROTECTED_PAYMENTS_ENABLED` is on, and only for orders that

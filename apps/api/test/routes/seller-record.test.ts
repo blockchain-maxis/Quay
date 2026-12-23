@@ -5,6 +5,10 @@ import {
   type SellerRecordStore,
   sellerRoutes,
 } from "../../src/routes/sellers";
+import { applyProtectEvent } from "@checkout/core";
+import { bootstrap, createDb } from "../../src/db/client";
+import { DrizzleProtectedOrderRepository } from "../../src/repos/index";
+import { createSellerRecordStore } from "../../src/services/seller-record-store";
 
 const SELLER = Keypair.random().publicKey();
 const entries: RecordEntry[] = [5, 4, 3, 2, 1].map((n) => ({
@@ -64,5 +68,48 @@ describe("seller record", () => {
   it("is absent when the flag is off", async () => {
     const off = sellerRoutes({ store, network: "testnet", contractId: "C1", enabled: false });
     expect((await off.request(`/${SELLER}/record`)).status).toBe(404);
+  });
+});
+
+describe("seller record from stored events (issues 687, 688)", () => {
+  it("counts only matched orders, and rebuilds after the worker invalidates", async () => {
+    const { db, client } = createDb(":memory:");
+    await bootstrap(client);
+    const orders = new DrizzleProtectedOrderRepository(db);
+    const records = createSellerRecordStore(orders, "CPROTECT");
+    const real = sellerRoutes({ store: records, network: "testnet", contractId: "CPROTECT", enabled: true });
+    const read = async () => (await real.request(`/${SELLER}/record`)).json() as Promise<any>;
+    const paid = (orderId: string, id: string) => ({
+      id,
+      kind: "paid" as const,
+      contractId: "CPROTECT",
+      orderId,
+      seller: SELLER,
+      buyer: "GBUYER",
+      amount: "10",
+      remaining: "10",
+      txHash: id.repeat(16),
+      ledger: 5,
+      closedAt: 1_700_000_000_000,
+      acceptDeadline: 1_700_000_600,
+    });
+    for (const [orderId, id] of [["aa", "0001"], ["bb", "0002"]] as const) {
+      const event = paid(orderId, id);
+      const applied = applyProtectEvent(null, event, { code: "USDC", issuer: "GISSUER" });
+      if (applied.kind !== "applied") throw new Error("not applied");
+      await orders.applyEvent(event, applied.order);
+    }
+
+    expect((await read()).counts.paid).toBe(0);
+    await orders.setLink("aa", "lnk_1", false);
+    expect((await read()).counts.paid).toBe(0); // cached
+    records.invalidate(SELLER);
+
+    const body = await read();
+    expect(body.counts.paid).toBe(1);
+    expect(body.recent.paid).toEqual([
+      { eventId: "0001", orderId: "aa", txHash: "0001".repeat(16), ledger: 5, closedAt: "2023-11-14T22:13:20.000Z" },
+    ]);
+    expect(body.firstSeenAt).toBe("2023-11-14T22:13:20.000Z");
   });
 });

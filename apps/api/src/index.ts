@@ -26,6 +26,8 @@ import { requestContext } from "./request-context";
 import { buildAuthMiddleware, apiKeyRateLimitKey } from "./middleware/auth";
 import { installErrorHandler } from "./error-handler";
 import { startRefundPoller } from "./worker/watcher-loop";
+import { sellerRoutes } from "./routes/sellers";
+import { sellerRecordLimit } from "./middleware/protect-rate-limit";
 import { startProtectWatcher } from "./worker/protect-watcher";
 import { buildReadyPayload } from "./ready";
 
@@ -200,6 +202,29 @@ async function main(): Promise<void> {
   app.use("/r/*", receiptRateLimit);
   app.use("/r/*", cors({ origin: "*", allowMethods: ["GET", "OPTIONS"] }));
   app.route("/r", publicRoutes(container));
+
+  // Public seller record (4.81), with its own per-IP bucket (4.90) so reading
+  // records can never use up the sign-in and link-creation budget.
+  if (container.sellerRecords && env.protectContractId) {
+    app.use(
+      "/sellers/*",
+      sellerRecordLimit({
+        windowMs: env.rateLimitWindowMs,
+        max: env.rateLimitMax,
+        store: rateLimitStore,
+        trustProxyHops: env.trustProxyHops,
+      }),
+    );
+    app.route(
+      "/sellers",
+      sellerRoutes({
+        store: container.sellerRecords,
+        network: container.config.network,
+        contractId: env.protectContractId,
+        enabled: env.protectedPaymentsEnabled,
+      }),
+    );
+  }
 
   // API-key management (issue #40). Requires a session or an API key that
   // carries `api-keys:manage` — an unauthenticated caller gets a 401, and a
