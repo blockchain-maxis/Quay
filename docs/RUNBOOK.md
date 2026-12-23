@@ -1207,3 +1207,18 @@ Per NDPA Section 38, notify:
 - [ ] Update `docs/PRIVACY.md` if data map changed
 - [ ] Conduct post-incident review within 14 days
 - [ ] Report to board/management per internal policy
+
+## Protected order reconciliation
+
+Not scheduled yet: the comparison exists (`services/protected-reconciliation.ts`), the script and
+daily job do not. The meaning of each status:
+
+| Status | Meaning | What to do |
+|---|---|---|
+| `matched` | Database and contract agree | Nothing |
+| `state_drift` | Different state | Re-read events from a ledger before the last applied one |
+| `amount_drift` | Amounts or deadlines differ | Re-read events; if still different, correct the row from `get_order` |
+| `party_drift` | Buyer or seller differs | Treat as serious: stop and check the contract ID and network first |
+| `missing_on_chain` | The contract has no such order | Check the contract ID; do not delete the row until explained |
+| `archived` | The entry's TTL expired | Not drift. Restore the entry before reading it |
+| `unverified` | The RPC call failed | Run again |
