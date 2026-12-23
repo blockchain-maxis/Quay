@@ -272,6 +272,7 @@ export const env = {
   // Tighter buckets for expensive routes (link creation, cash-out).
   rateLimitStrictWindowMs: num("RATE_LIMIT_STRICT_WINDOW_MS", 60000),
   rateLimitStrictMax: num("RATE_LIMIT_STRICT_MAX", 20),
+  protectPrepareMaxPerLink: num("PROTECT_PREPARE_MAX_PER_LINK", 30),
   // Number of trusted reverse-proxy hops in front of this instance. Determines
   // which x-forwarded-for entry (from the right) is treated as the real client IP.
   // Default 1 in production (Render's own edge proxy), 0 locally where nothing
