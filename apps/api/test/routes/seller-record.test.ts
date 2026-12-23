@@ -37,7 +37,7 @@ describe("seller record", () => {
     const body = (await res.json()) as any;
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect(body.counts.paid).toBe(5);
-    expect(body.method).toContain("not");
+    expect(body.method).toContain("fraud guarantee");
     expect(Object.keys(body.recent.paid[0]).sort()).toEqual(
       ["closedAt", "eventId", "ledger", "orderId", "txHash"],
     );
