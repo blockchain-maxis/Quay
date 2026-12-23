@@ -1,5 +1,7 @@
 import { sweepAcceptDeadlines } from "./protected-deadline-warning";
 import { sendPendingOrderWebhooks } from "./protected-webhooks";
+import { generateProtectedReport } from "./protected-reconciliation";
+import { createContractOrderReader } from "@checkout/soroban";
 import { createSellerRecordStore } from "./seller-record-store";
 import type { SellerRecordStore } from "../routes/sellers";
 import { ProtectWatcher } from "../worker/protect-watcher";
@@ -564,6 +566,7 @@ export async function createContainer(): Promise<Container> {
     ? new Date().toISOString()
     : null;
   let stopRevocationSweep: (() => void) | null = null;
+  let stopProtectReconcile: (() => void) | null = null;
   let stopRetentionSweep: (() => void) | null = null;
   let stopAuditSweep: (() => void) | null = null;
   let stopProbe: (() => void) | null = null;
@@ -641,6 +644,26 @@ export async function createContainer(): Promise<Container> {
         stopPoller = startCashOutPoller(service, Math.max(3000, env.pollMs));
         stopProbe = startAnchorProbeTimer(anchorHealth, 60_000);
       }
+      // Stored protected orders against the contract, once a day (4.83).
+      if (env.protectedPaymentsEnabled && env.protectContractId && !env.e2eTestMode) {
+        const readOrder = createContractOrderReader({
+          contractId: env.protectContractId,
+          networkPassphrase: stellar.networkPassphrase,
+          rpcUrl: resolveSorobanRpcUrl(env.network, env.sorobanRpcUrl),
+        });
+        const timer = setInterval(() => {
+          void generateProtectedReport(protectedOrdersRepo, readOrder)
+            .then(({ rows, drift }) => {
+              metrics.protectedOrdersDrift.set({}, drift);
+              for (const row of rows.filter((r) => r.status.endsWith("drift") || r.status === "missing_on_chain")) {
+                logger.error({ orderId: row.orderId, status: row.status, fields: row.fields }, "protect.reconcile.drift");
+              }
+            })
+            .catch((err) => logger.error({ err }, "protect.reconcile.failed"));
+        }, 24 * 60 * 60 * 1000);
+        stopProtectReconcile = () => clearInterval(timer);
+      }
+
       const sweepTimer = setInterval(() => {
         void revocationsRepo.sweepExpired(Math.floor(Date.now() / 1000));
         if (realAnchors) {
@@ -687,6 +710,7 @@ export async function createContainer(): Promise<Container> {
       webhookWorker.stop();
       stopPoller?.();
       stopRevocationSweep?.();
+      stopProtectReconcile?.();
       stopRetentionSweep?.();
       stopAuditSweep?.();
       if (watcher instanceof StreamingHorizonWatcher) watcher.stop();

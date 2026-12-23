@@ -1,5 +1,6 @@
 // Compares the protected orders Quay has stored with the contract's own state (4.83).
 // Read-only: it reports drift and a person decides what to do.
+import type { ProtectedOrderRepository } from "@checkout/core";
 
 export interface OrderSnapshot {
   orderId: string;
@@ -77,4 +78,14 @@ export async function reconcileProtected(
     rows.push(row);
   }
   return { rows, drift: rows.filter((row) => DRIFT.has(row.status)).length };
+}
+
+/** The stored open orders (or, with `all`, every order) against the contract (4.83). */
+export async function generateProtectedReport(
+  orders: Pick<ProtectedOrderRepository, "listOpen" | "listAll">,
+  readOrder: ReadOrder,
+  { all = false, limit = 10_000 }: { all?: boolean; limit?: number } = {},
+): Promise<{ rows: ReconciliationRow[]; drift: number }> {
+  const stored = all ? await orders.listAll(limit) : (await orders.listOpen()).slice(0, limit);
+  return reconcileProtected(stored, readOrder);
 }

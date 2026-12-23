@@ -965,6 +965,8 @@ export interface ProtectedOrderRepository {
     seller: string,
     options?: { states?: ProtectedOrderState[]; limit?: number },
   ): Promise<ProtectedOrder[]>;
+  /** Every order, oldest first, for reconciliation (4.83). */
+  listAll(limit: number): Promise<ProtectedOrder[]>;
   /** Orders the contract still holds money for. */
   listOpen(): Promise<ProtectedOrder[]>;
   /**

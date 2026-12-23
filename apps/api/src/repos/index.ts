@@ -624,6 +624,15 @@ export class DrizzleProtectedOrderRepository implements ProtectedOrderRepository
     return rows.map(rowToProtectedOrder);
   }
 
+  async listAll(limit: number): Promise<ProtectedOrder[]> {
+    const rows = await this.db
+      .select()
+      .from(protectedOrders)
+      .orderBy(asc(protectedOrders.createdAt), asc(protectedOrders.orderId))
+      .limit(limit);
+    return rows.map(rowToProtectedOrder);
+  }
+
   async listOpen(): Promise<ProtectedOrder[]> {
     const rows = await this.db
       .select()
